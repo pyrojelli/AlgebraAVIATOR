@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Algebraic Aviators</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Crete+Round:ital@0;1&family=Patrick+Hand&display=swap');
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #1a1a1a;
+            font-family: 'Patrick Hand', cursive;
+            touch-action: none;
+            user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background-color: #e8dbb8; /* Warmer vintage paper */
+            overflow: hidden;
+        }
+
+        /* 1930s Film Effects */
+        #retro-filter {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 50;
+            box-shadow: inset 0 0 120px rgba(0,0,0,0.7); /* Vignette */
+            background: repeating-linear-gradient(
+                rgba(0,0,0,0) 0,
+                rgba(0,0,0,0) 2px,
+                rgba(0,0,0,0.06) 2px,
+                rgba(0,0,0,0.06) 4px
+            ); /* Scanlines */
+            mix-blend-mode: multiply;
+        }
+
+        #film-grain {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 49;
+            opacity: 0.12;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+            animation: grainAnim 0.15s steps(2) infinite;
+        }
+
+        @keyframes grainAnim {
+            0% { transform: translate(0, 0); }
+            50% { transform: translate(-1%, 1%); }
+            100% { transform: translate(1%, -1%); }
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            filter: sepia(0.4) contrast(1.2) brightness(0.9);
+            transition: filter 0.5s;
+        }
+
+        .math-mode-active {
+            filter: sepia(0.8) contrast(1.5) brightness(0.6) !important;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(232, 219, 184, 0.9);
+            z-index: 100;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .hidden { display: none !important; }
+
+        .title-text {
+            font-family: 'Crete Round', serif;
+            font-size: 5rem;
+            color: #222;
+            text-shadow: 4px 4px 0px #888;
+            margin-bottom: 10px;
+            line-height: 1.1;
+        }
+
+        .btn {
+            background-color: #222;
+            color: #e8dbb8;
+            border: 4px solid #222;
+            padding: 12px 30px;
+            font-size: 1.8rem;
+            font-family: 'Patrick Hand', cursive;
+            cursor: pointer;
+            margin: 10px;
+            border-radius: 20px;
+            transition: all 0.2s ease;
+            box-shadow: 5px 5px 0px #666;
+        }
+
+        .btn:hover { background-color: #444; transform: translate(-2px, -2px); box-shadow: 7px 7px 0px #666; }
+        .btn:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0px #666; }
+
+        #hud {
+            position: absolute;
+            top: 0; left: 0; width: 100%;
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            z-index: 40;
+            pointer-events: none;
+            color: #222;
+            font-size: 1.8rem;
+            font-weight: bold;
+        }
+
+        #math-ui {
+            position: absolute;
+            top: 20px; left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 45;
+            pointer-events: none;
+        }
+
+        #problem-container {
+            background: #fff;
+            border: 5px solid #222;
+            padding: 15px 35px;
+            border-radius: 40px;
+            font-family: 'Crete Round', serif;
+            font-size: 2.5rem;
+            box-shadow: 6px 6px 0px rgba(0,0,0,0.3);
+            text-align: center;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #timer-bar-container {
+            width: 80%;
+            height: 15px;
+            background: #222;
+            border-radius: 10px;
+            margin-top: 10px;
+            border: 3px solid #fff;
+            overflow: hidden;
+            box-shadow: 3px 3px 0px rgba(0,0,0,0.3);
+        }
+
+        #timer-fill {
+            height: 100%;
+            width: 100%;
+            background: #e74c3c;
+            transform-origin: left;
+            transition: transform 0.1s linear;
+        }
+
+        .health-bar {
+            width: 250px;
+            height: 30px;
+            background: #999;
+            border: 4px solid #222;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-top: 5px;
+            box-shadow: 3px 3px 0px rgba(0,0,0,0.3);
+        }
+
+        #health-fill {
+            width: 100%;
+            height: 100%;
+            background: #e74c3c;
+            transition: width 0.2s;
+        }
+
+        #mobile-controls {
+            position: absolute;
+            bottom: 20px; left: 0; width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 30px;
+            z-index: 60;
+            pointer-events: none;
+        }
+
+        .d-pad, .action-btn { pointer-events: auto; opacity: 0.6; }
+
+        @media (min-width: 768px) { #mobile-controls { display: none; } }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="retro-filter"></div>
+        <div id="film-grain"></div>
+
+        <!-- HUD -->
+        <div id="hud" class="hidden">
+            <div>
+                <div class="font-serif text-2xl drop-shadow-md">Al G. Bra</div>
+                <div class="health-bar"><div id="health-fill"></div></div>
+                <div id="weapon-display" class="text-sm mt-1">Weapon: Single Shot</div>
+            </div>
+            <div class="text-right">
+                <div id="score-display" class="font-serif text-3xl drop-shadow-md">Score: 0</div>
+                <div id="wave-display" class="text-xl">Stage 1</div>
+            </div>
+        </div>
+
+        <div id="math-ui" class="hidden">
+            <div id="problem-container">
+                <span id="problem-text">Solve: 2x + 3x</span>
+            </div>
+            <div id="timer-bar-container"><div id="timer-fill"></div></div>
+            <div class="text-white text-xl mt-2 font-bold drop-shadow-md">FOCUS MODE!</div>
+        </div>
+
+        <!-- Main Menu -->
+        <div id="menu-overlay" class="overlay">
+            <h1 class="title-text">Algebraic<br>Aviators</h1>
+            <p class="text-2xl mb-6 max-w-lg">Help Pablo fly the friendly skies! Shoot the glowing Math Blimps to trigger Focus Mode, then blast the correct answer to power up!</p>
+            <h2 class="text-xl font-bold mb-2 font-serif">Ready for takeoff?</h2>
+            <button class="btn" onclick="startGame()">Start Flight</button>
+            <p class="mt-8 text-lg font-bold text-red-800">WARNING: You have NO health regeneration. Don't crash!</p>
+            <p class="mt-2 text-md">Desktop: WASD/Arrows + Space to shoot.<br>Mobile: Touch controls.</p>
+        </div>
+
+        <!-- End Screen -->
+        <div id="end-overlay" class="overlay hidden">
+            <h1 id="end-title" class="title-text text-red-600">Spun Out!</h1>
+            <p id="end-desc" class="text-3xl mb-6 font-bold">Your goose is cooked!</p>
+            <p id="end-score" class="text-2xl mb-6">Score: 0</p>
+            <button class="btn" onclick="showMenu()">Back to Hangar</button>
+        </div>
+
+        <!-- Mobile Controls -->
+        <div id="mobile-controls" class="hidden">
+            <div class="d-pad grid grid-cols-3 gap-2 w-36 h-36">
+                <div></div>
+                <div class="bg-gray-800 rounded-lg active:bg-gray-600 flex items-center justify-center text-white text-3xl" id="btn-up">↑</div>
+                <div></div>
+                <div class="bg-gray-800 rounded-lg active:bg-gray-600 flex items-center justify-center text-white text-3xl" id="btn-left">←</div>
+                <div class="bg-gray-800 rounded-full flex items-center justify-center"></div>
+                <div class="bg-gray-800 rounded-lg active:bg-gray-600 flex items-center justify-center text-white text-3xl" id="btn-right">→</div>
+                <div></div>
+                <div class="bg-gray-800 rounded-lg active:bg-gray-600 flex items-center justify-center text-white text-3xl" id="btn-down">↓</div>
+                <div></div>
+            </div>
+            <div class="action-btn flex items-end pb-4">
+                <div class="w-24 h-24 bg-red-800 rounded-full border-4 border-gray-900 active:bg-red-600 flex items-center justify-center text-white font-bold text-2xl shadow-xl" id="btn-shoot">FIRE</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+
+        // UI Variables
+        const menuOverlay = document.getElementById('menu-overlay');
+        const endOverlay = document.getElementById('end-overlay');
+        const hud = document.getElementById('hud');
+        const mathUI = document.getElementById('math-ui');
+        const problemText = document.getElementById('problem-text');
+        const timerFill = document.getElementById('timer-fill');
+        const healthFill = document.getElementById('health-fill');
+        const scoreDisplay = document.getElementById('score-display');
+        const waveDisplay = document.getElementById('wave-display');
+        const weaponDisplay = document.getElementById('weapon-display');
+        const problemContainer = document.getElementById('problem-container');
+        const mobileControlsElement = document.getElementById('mobile-controls');
+
+        // Audio System
+        let audioCtx;
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+
+        function playSound(type) {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'shoot') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.exponentialRampToValueAtTime(100, now + 0.1);
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now); osc.stop(now + 0.1);
+            } else if (type === 'hit') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.linearRampToValueAtTime(50, now + 0.3);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now); osc.stop(now + 0.3);
+            } else if (type === 'powerup') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.linearRampToValueAtTime(800, now + 0.1);
+                osc.frequency.linearRampToValueAtTime(1200, now + 0.2);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
+                osc.start(now); osc.stop(now + 0.4);
+            } else if (type === 'wrong') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(100, now);
+                osc.frequency.linearRampToValueAtTime(80, now + 0.4);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
+                osc.start(now); osc.stop(now + 0.4);
+            } else if (type === 'explosion') {
+                const bufferSize = audioCtx.sampleRate * 0.5;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 800;
+                noise.connect(filter); filter.connect(gain);
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                noise.start(now);
+            }
+        }
+
+        let currentProblem = { question: "", answer: "", options: [] };
+        const topics = ['terms', 'substitution', 'equations'];
+
+        function generateProblem(topic) {
+            let question, answer, wrongAnswers = [];
+            
+            if (topic === 'terms') {
+                const vars = ['x', 'y', 'a', 'p'];
+                const v = vars[Math.floor(Math.random() * vars.length)];
+                const a = Math.floor(Math.random() * 7) + 3;
+                const b = Math.floor(Math.random() * 5) + 1;
+                const op = Math.random() > 0.5 ? '+' : '-';
+                if (op === '+') {
+                    question = `${a}${v} + ${b}${v}`;
+                    answer = `${a+b}${v}`;
+                    wrongAnswers = [`${a+b+1}${v}`, `${Math.abs(a-b)}${v}`, `${a+b}`];
+                } else {
+                    question = `${a}${v} - ${b}${v}`;
+                    answer = a-b === 1 ? v : `${a-b}${v}`;
+                    wrongAnswers = [`${a+b}${v}`, `${a-b+1}${v}`, `${a-b}`];
+                }
+            } else if (topic === 'substitution') {
+                const formulas = [
+                    { t: 'P = 2l + 2w', calc: (l,w)=>2*l+2*w, vars: ['l','w'] },
+                    { t: 'A = b × h', calc: (b,h)=>b*h, vars: ['b','h'] },
+                    { t: 'y = 4x - 1', calc: (x)=>4*x-1, vars: ['x'] }
+                ];
+                const f = formulas[Math.floor(Math.random() * formulas.length)];
+                if (f.vars.length === 2) {
+                    const v1 = Math.floor(Math.random() * 5) + 2;
+                    const v2 = Math.floor(Math.random() * 5) + 2;
+                    question = `${f.t}  (${f.vars[0]}=${v1}, ${f.vars[1]}=${v2})`;
+                    answer = f.calc(v1, v2).toString();
+                    wrongAnswers = [(f.calc(v1,v2)+2).toString(), (f.calc(v1,v2)-1).toString(), (v1+v2).toString()];
+                } else {
+                    const v1 = Math.floor(Math.random() * 5) + 2;
+                    question = `${f.t}  (${f.vars[0]}=${v1})`;
+                    answer = f.calc(v1).toString();
+                    wrongAnswers = [(f.calc(v1)+1).toString(), (f.calc(v1)-2).toString(), (v1*2).toString()];
+                }
+            } else if (topic === 'equations') {
+                const x = Math.floor(Math.random() * 9) + 2;
+                const op = Math.floor(Math.random() * 3); 
+                const n = Math.floor(Math.random() * 8) + 2;
+                if (op === 0) {
+                    question = `x + ${n} = ${x+n}`;
+                } else if (op === 1) {
+                    question = `x - ${n} = ${x-n}`;
+                } else {
+                    question = `${n}x = ${n*x}`;
+                }
+                answer = x.toString();
+                wrongAnswers = [(x+1).toString(), (x-1).toString(), (x+2).toString()];
+            }
+
+            let allAnswers = [answer, ...wrongAnswers].sort(() => 0.5 - Math.random()).slice(0, 3);
+            if (!allAnswers.includes(answer)) allAnswers[0] = answer; // Ensure answer is present
+
+            // Shuffle array
+            for (let i = allAnswers.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [allAnswers[i], allAnswers[j]] = [allAnswers[j], allAnswers[i]];
+            }
+
+            currentProblem = { question, answer, options: allAnswers };
+            problemText.innerText = currentProblem.question;
+            
+            // Pop out animation
+            if(problemContainer) {
+                problemContainer.style.transform = 'scale(1.2)';
+                setTimeout(() => problemContainer.style.transform = 'scale(1)', 200);
+            }
+        }
+
+        let gameState = 'MENU'; // MENU, FLYING, MATH_MODE, BOSS
+        let lastTime = 0;
+        let gameTime = 0;
+        let score = 0;
+        let difficultyLevel = 1;
+        let mathTimer = 0;
+        const MATH_TIME_MAX = 15; // 15 generous seconds for Focus Mode
+
+        // Banter System
+        let banterText = "";
+        let banterTimer = 0;
+        let banterSpeaker = null; // 'player' or 'boss'
+
+        function showBanter(text, duration, speaker) {
+            banterText = text;
+            banterTimer = duration;
+            banterSpeaker = speaker;
+        }
+
+        const keys = { w: false, a: false, s: false, d: false, space: false };
+        let touchInput = { x: 0, y: 0, shooting: false };
+
+        window.addEventListener('keydown', e => {
+            if (e.key === 'w' || e.key === 'ArrowUp') keys.w = true;
+            if (e.key === 'a' || e.key === 'ArrowLeft') keys.a = true;
+            if (e.key === 's' || e.key === 'ArrowDown') keys.s = true;
+            if (e.key === 'd' || e.key === 'ArrowRight') keys.d = true;
+            if (e.key === ' ') { keys.space = true; e.preventDefault(); }
+        });
+        window.addEventListener('keyup', e => {
+            if (e.key === 'w' || e.key === 'ArrowUp') keys.w = false;
+            if (e.key === 'a' || e.key === 'ArrowLeft') keys.a = false;
+            if (e.key === 's' || e.key === 'ArrowDown') keys.s = false;
+            if (e.key === 'd' || e.key === 'ArrowRight') keys.d = false;
+            if (e.key === ' ') keys.space = false;
+        });
+
+        class Player {
+            constructor() {
+                this.x = 120;
+                this.y = height / 2;
+                this.width = 60;
+                this.height = 40;
+                this.speed = 350;
+                this.health = 100;
+                this.shootCooldown = 0;
+                this.weaponLevel = 1; // 1: Single, 2: Double, 3: Spread
+                this.isInvuln = false;
+                this.invulnTimer = 0;
+            }
+
+            update(dt) {
+                if (this.isInvuln) {
+                    this.invulnTimer -= dt;
+                    if (this.invulnTimer <= 0) this.isInvuln = false;
+                }
+
+                let dx = 0, dy = 0;
+                if (keys.w || touchInput.y < 0) dy = -1;
+                if (keys.s || touchInput.y > 0) dy = 1;
+                if (keys.a || touchInput.x < 0) dx = -1;
+                if (keys.d || touchInput.x > 0) dx = 1;
+
+                // Normalize diagonal speed
+                if (dx !== 0 && dy !== 0) {
+                    const length = Math.sqrt(dx*dx + dy*dy);
+                    dx /= length; dy /= length;
+                }
+
+                this.x += dx * this.speed * dt;
+                this.y += dy * this.speed * dt;
+
+                this.x = Math.max(30, Math.min(this.x, width - 50));
+                this.y = Math.max(80, Math.min(this.y, height - 50));
+
+                this.shootCooldown -= dt;
+                
+                // Allow shooting in Math Mode now!
+                if ((keys.space || touchInput.shooting) && this.shootCooldown <= 0) {
+                    this.fire();
+                }
+
+                healthFill.style.width = `${Math.max(0, this.health)}%`;
+                if (this.health <= 0) gameOver(false);
+            }
+
+            fire() {
+                playSound('shoot');
+                if (this.weaponLevel === 1) {
+                    bullets.push(new Bullet(this.x + this.width/2, this.y, 0));
+                } else if (this.weaponLevel === 2) {
+                    bullets.push(new Bullet(this.x + this.width/2, this.y - 10, 0));
+                    bullets.push(new Bullet(this.x + this.width/2, this.y + 10, 0));
+                } else {
+                    bullets.push(new Bullet(this.x + this.width/2, this.y, 0));
+                    bullets.push(new Bullet(this.x + this.width/2, this.y, -0.15));
+                    bullets.push(new Bullet(this.x + this.width/2, this.y, 0.15));
+                }
+                this.shootCooldown = 0.2;
+            }
+
+            draw(ctx) {
+                if (this.isInvuln && Math.floor(gameTime * 15) % 2 === 0) return; // Flicker
+
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                if (this.isInvuln) ctx.rotate(gameTime * 20); // Spin out
+
+                const bounce = Math.sin(gameTime * 15) * 3;
+                ctx.lineWidth = 3;
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = '#222';
+                ctx.fillStyle = '#fff';
+
+                // Propeller
+                ctx.beginPath();
+                ctx.moveTo(this.width/2 + 5, bounce);
+                ctx.lineTo(this.width/2 + 5, (Math.sin(gameTime * 50) > 0 ? 18 : -18) + bounce);
+                ctx.stroke();
+
+                // Wings
+                ctx.fillRect(-10, -18 + bounce, 35, 8);
+                ctx.strokeRect(-10, -18 + bounce, 35, 8);
+                ctx.fillRect(-10, 18 + bounce, 35, -8);
+                ctx.strokeRect(-10, 18 + bounce, 35, -8);
+
+                // Body
+                ctx.beginPath();
+                ctx.ellipse(0, bounce, this.width/2, this.height/2.5, 0, 0, Math.PI * 2);
+                ctx.fill(); ctx.stroke();
+
+                // Pilot Head (Pablo / Al G. Bra)
+                ctx.beginPath();
+                ctx.arc(-5, -12 + bounce, 10, 0, Math.PI*2);
+                ctx.fillStyle = '#222';
+                ctx.fill();
+                // Goggles
+                ctx.fillStyle = '#fff';
+                ctx.beginPath(); ctx.arc(-2, -14 + bounce, 3, 0, Math.PI*2); ctx.fill();
+
+                ctx.restore();
+            }
+
+            hit(damage) {
+                if (this.isInvuln) return;
+                this.health -= damage;
+                this.isInvuln = true;
+                this.invulnTimer = 1.0;
+                this.weaponLevel = Math.max(1, this.weaponLevel - 1);
+                updateWeaponDisplay();
+                playSound('hit');
+                createExplosion(this.x, this.y, '#e74c3c');
+                showBanter("Ah, applesauce!", 2, 'player');
+            }
+        }
+
+        class Bullet {
+            constructor(x, y, angle) {
+                this.x = x; this.y = y;
+                this.speed = 800;
+                this.vx = Math.cos(angle) * this.speed;
+                this.vy = Math.sin(angle) * this.speed;
+                this.radius = 6;
+                this.active = true;
+            }
+            update(dt) {
+                this.x += this.vx * dt;
+                this.y += this.vy * dt;
+                if (this.x > width + 50 || this.y < -50 || this.y > height + 50) this.active = false;
+            }
+            draw(ctx) {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#222'; ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(this.x - this.radius, this.y);
+                ctx.lineTo(this.x - this.radius - 10, this.y);
+                ctx.lineWidth = 2; ctx.strokeStyle = '#222'; ctx.stroke();
+            }
+        }
+
+        class NormalEnemy {
+            constructor(type) {
+                this.type = type; // 'bird', 'anvil'
+                this.x = width + 50;
+                this.y = 100 + Math.random() * (height - 200);
+                this.baseY = this.y;
+                this.speed = (200 + Math.random() * 100) * difficultyLevel;
+                this.radius = 25;
+                this.active = true;
+                this.hp = type === 'anvil' ? 3 : 1;
+                this.timeOffset = Math.random() * 10;
+            }
+            update(dt) {
+                this.x -= this.speed * dt;
+                if (this.type === 'bird') {
+                    this.y = this.baseY + Math.sin(gameTime * 4 + this.timeOffset) * 40;
+                } else {
+                    this.y += 50 * dt; // Anvils slowly fall
+                }
+                if (this.x < -50 || this.y > height + 50) this.active = false;
+            }
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#222';
+                
+                if (this.type === 'bird') {
+                    ctx.fillStyle = '#fff';
+                    // Body
+                    ctx.beginPath(); ctx.ellipse(0, 0, 25, 15, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                    // Wings
+                    const flap = Math.sin(gameTime * 20) * 15;
+                    ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(-10, -30 + flap); ctx.lineTo(10, -10); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(-10, 30 - flap); ctx.lineTo(10, 10); ctx.stroke();
+                    // Eye & Beak
+                    ctx.fillStyle = '#222';
+                    ctx.beginPath(); ctx.arc(-10, -5, 3, 0, Math.PI*2); ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(-25, 0); ctx.lineTo(-35, 5); ctx.lineTo(-25, 10); ctx.fill();
+                } else {
+                    // Anvil
+                    ctx.fillStyle = '#888';
+                    ctx.fillRect(-20, -15, 40, 30);
+                    ctx.strokeRect(-20, -15, 40, 30);
+                    ctx.beginPath(); ctx.moveTo(-20, -15); ctx.lineTo(-30, -15); ctx.lineTo(-20, 5); ctx.fill(); ctx.stroke();
+                    ctx.fillStyle = '#222';
+                    // Angry face
+                    ctx.beginPath(); ctx.moveTo(-5, -5); ctx.lineTo(5, 0); ctx.stroke(); // Brow
+                    ctx.beginPath(); ctx.arc(-5, 5, 2, 0, Math.PI*2); ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+
+        class MathBlimp {
+            constructor() {
+                this.x = width + 100;
+                this.y = height / 2;
+                this.speed = 100 * difficultyLevel;
+                this.radius = 45;
+                this.active = true;
+                this.hp = 5; // Takes a few shots
+            }
+            update(dt) {
+                this.x -= this.speed * dt;
+                this.y = height/2 + Math.sin(gameTime * 2) * 100;
+                if (this.x < -100) this.active = false;
+            }
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                const scale = 1 + Math.sin(gameTime * 8) * 0.05;
+                ctx.scale(scale, scale);
+
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = '#222';
+                ctx.fillStyle = '#f39c12'; // Glowing orange/gold
+
+                // Blimp body
+                ctx.beginPath(); ctx.ellipse(0, 0, 60, 30, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                // Fins
+                ctx.beginPath(); ctx.moveTo(50, 0); ctx.lineTo(70, -20); ctx.lineTo(70, 20); ctx.closePath(); ctx.fill(); ctx.stroke();
+                
+                // Question Mark
+                ctx.fillStyle = '#222';
+                ctx.font = 'bold 36px "Crete Round", serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('?', 0, 0);
+
+                ctx.restore();
+            }
+        }
+
+        class Pickup {
+            constructor(x, y) {
+                this.x = x; this.y = y;
+                this.radius = 20;
+                this.active = true;
+                this.timer = 0;
+            }
+            update(dt) {
+                this.x -= 50 * dt; // Drift slowly left
+                this.timer += dt;
+                if (this.x < -50) this.active = false;
+            }
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y + Math.sin(this.timer * 5) * 10); // Bob up and down
+                
+                // Brain Icon
+                ctx.fillStyle = '#ff7675';
+                ctx.strokeStyle = '#222';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(-8, -5, 12, 0, Math.PI*2);
+                ctx.arc(8, -5, 12, 0, Math.PI*2);
+                ctx.arc(-10, 5, 10, 0, Math.PI*2);
+                ctx.arc(10, 5, 10, 0, Math.PI*2);
+                ctx.fill(); ctx.stroke();
+                
+                // Glow
+                if (Math.floor(this.timer * 10) % 2 === 0) {
+                    ctx.strokeStyle = '#ffeaa7';
+                    ctx.beginPath(); ctx.arc(0, 0, 25, 0, Math.PI*2); ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+
+        class AnswerCloud {
+            constructor(x, y, text) {
+                this.x = x; this.y = y;
+                this.text = text;
+                this.radius = 45;
+                this.active = true;
+                this.speed = 40; // VERY slow, giving lots of time
+                this.wobbleOffset = Math.random() * 10;
+            }
+            update(dt) {
+                this.x -= this.speed * dt;
+                this.y += Math.sin(gameTime * 2 + this.wobbleOffset) * 0.5;
+            }
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                const scale = 1 + Math.sin(gameTime * 3 + this.wobbleOffset) * 0.05;
+                ctx.scale(scale, scale);
+
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = '#222';
+                ctx.fillStyle = '#fff';
+
+                // Puffy cloud
+                ctx.beginPath();
+                ctx.arc(0, 0, 35, 0, Math.PI*2);
+                ctx.arc(-25, -15, 25, 0, Math.PI*2);
+                ctx.arc(25, -15, 25, 0, Math.PI*2);
+                ctx.arc(-30, 15, 20, 0, Math.PI*2);
+                ctx.arc(30, 15, 20, 0, Math.PI*2);
+                ctx.fill(); ctx.stroke();
+
+                // High Contrast Text Rendering Fix
+                ctx.font = 'bold 40px "Crete Round", serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                // Thick black border for legibility
+                ctx.lineWidth = 5;
+                ctx.strokeStyle = '#000';
+                ctx.strokeText(this.text, 0, 0);
+                
+                // Bright white fill
+                ctx.fillStyle = '#fff';
+                ctx.fillText(this.text, 0, 0);
+                ctx.restore();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x; this.y = y;
+                this.vx = (Math.random() - 0.5) * 500;
+                this.vy = (Math.random() - 0.5) * 500;
+                this.life = 1.0;
+                this.color = color || '#222';
+            }
+            update(dt) {
+                this.x += this.vx * dt;
+                this.y += this.vy * dt;
+                this.life -= dt * 3;
+            }
+            draw(ctx) {
+                if (this.life <= 0) return;
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.beginPath(); ctx.arc(this.x, this.y, 5, 0, Math.PI*2); ctx.fill();
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        class Boss {
+            constructor(type, topic) {
+                this.type = type; // 1: Cloud, 2: Zeppelin, 3: Sun
+                this.topic = topic;
+                this.x = width + 200;
+                this.y = height / 2;
+                this.targetX = width - 150;
+                this.radius = 90;
+                this.hp = 3;
+                this.active = true;
+                this.attackTimer = 2;
+                this.state = 'ENTERING';
+            }
+
+            update(dt) {
+                if (this.state === 'ENTERING') {
+                    this.x += (this.targetX - this.x) * 2 * dt;
+                    if (Math.abs(this.x - this.targetX) < 5) this.state = 'FIGHTING';
+                } else if (this.state === 'FIGHTING') {
+                    // Bob up and down
+                    this.y = height / 2 + Math.sin(gameTime * 1.5) * (height/3 - this.radius);
+
+                    this.attackTimer -= dt;
+                    if (this.attackTimer <= 0 && gameState !== 'MATH_MODE') {
+                        // Boss forces a math challenge!
+                        triggerMathMode(this.topic, true);
+                        this.attackTimer = 6; // Time until next attack if player fails
+                    }
+                }
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                const bounce = 1 + Math.sin(gameTime * 5) * 0.05;
+                ctx.scale(bounce, bounce);
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = '#222';
+
+                if (this.type === 1) {
+                    // Great Calculator Cloud
+                    ctx.fillStyle = (this.hp < 3 && Math.floor(gameTime*10)%2===0) ? '#ccc' : '#888';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius, 0, Math.PI*2);
+                    ctx.arc(-50, -50, this.radius*0.8, 0, Math.PI*2);
+                    ctx.arc(50, -50, this.radius*0.8, 0, Math.PI*2);
+                    ctx.arc(-60, 50, this.radius*0.7, 0, Math.PI*2);
+                    ctx.arc(60, 50, this.radius*0.7, 0, Math.PI*2);
+                    ctx.fill(); ctx.stroke();
+                    // Eyes
+                    ctx.fillStyle = '#ffed4a';
+                    ctx.beginPath(); ctx.arc(-30, -10, 15, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                    ctx.beginPath(); ctx.arc(30, -10, 15, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                    ctx.fillStyle = '#222';
+                    ctx.beginPath(); ctx.arc(-30, -10, 5, 0, Math.PI*2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(30, -10, 5, 0, Math.PI*2); ctx.fill();
+                    // Mouth
+                    ctx.beginPath(); ctx.moveTo(-40, 40); ctx.lineTo(0, 20); ctx.lineTo(40, 40); ctx.stroke();
+                } else if (this.type === 2) {
+                    // Baron Von Substitution (Zeppelin)
+                    ctx.fillStyle = '#6c7a89';
+                    ctx.beginPath(); ctx.ellipse(0, 0, 120, 60, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                    // Gondola
+                    ctx.fillStyle = '#8e44ad';
+                    ctx.fillRect(-30, 60, 60, 20); ctx.strokeRect(-30, 60, 60, 20);
+                    // Angry face on nose
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath(); ctx.arc(-70, -10, 15, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                    ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(-75, -10, 5, 0, Math.PI*2); ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(-60, -30); ctx.lineTo(-80, -20); ctx.stroke(); // Eyebrow
+                } else {
+                    // The Equator (Sun)
+                    ctx.fillStyle = '#f1c40f';
+                    ctx.beginPath(); ctx.arc(0, 0, 80, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                    // Rays (rotating)
+                    ctx.save();
+                    ctx.rotate(gameTime);
+                    for(let i=0; i<8; i++) {
+                        ctx.beginPath(); ctx.moveTo(80, 0); ctx.lineTo(110, -15); ctx.lineTo(110, 15); ctx.fill(); ctx.stroke();
+                        ctx.rotate(Math.PI/4);
+                    }
+                    ctx.restore();
+                    // Face
+                    ctx.fillStyle = '#e74c3c'; // angry red eyes
+                    ctx.beginPath(); ctx.arc(-30, -20, 15, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                    ctx.beginPath(); ctx.arc(30, -20, 15, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                    // Mouth
+                    ctx.beginPath(); ctx.arc(0, 30, 20, Math.PI, 0, false); ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+
+        let player, boss;
+        let bullets = [], enemies = [], mathClouds = [], particles = [], pickups = [];
+        let spawnTimer = 0;
+        let bossIndex = 0;
+
+        function createExplosion(x, y, color) {
+            playSound('explosion');
+            for(let i=0; i<20; i++) particles.push(new Particle(x, y, color));
+        }
+
+        function triggerMathMode(topicOverride, isFromBoss = false) {
+            playSound('powerup');
+            gameState = 'MATH_MODE';
+            mathTimer = MATH_TIME_MAX;
+            mathClouds = [];
+            
+            // Clear screen of dangerous enemies
+            enemies.forEach(e => createExplosion(e.x, e.y, '#fff'));
+            enemies = [];
+            bullets = [];
+            
+            canvas.classList.add('math-mode-active');
+            mathUI.classList.remove('hidden');
+
+            const topic = topicOverride || topics[Math.floor(Math.random() * topics.length)];
+            generateProblem(topic);
+
+            // Spawn slow Answer Clouds
+            const startY = height/2 - 120;
+            currentProblem.options.forEach((ans, i) => {
+                let y = startY + i * 120;
+                mathClouds.push(new AnswerCloud(width + 100 + Math.random()*50, y, ans));
+            });
+
+            if (isFromBoss) {
+                showBanter("Solve THIS, kid!", 3, 'boss');
+            } else {
+                showBanter("Brain power! Focus!", 2, 'player');
+            }
+        }
+
+        function resolveMathMode(success) {
+            gameState = 'FLYING';
+            canvas.classList.remove('math-mode-active');
+            mathUI.classList.add('hidden');
+            mathClouds = [];
+            
+            if (success) {
+                playSound('powerup');
+                showBanter("Bingo!", 2, 'player');
+                
+                if (boss && boss.active) {
+                    // Hurt Boss
+                    boss.hp--;
+                    createExplosion(boss.x, boss.y, '#f1c40f');
+                    if (boss.hp <= 0) {
+                        boss.active = false;
+                        score += 5;
+                        createExplosion(boss.x, boss.y, '#e74c3c');
+                        createExplosion(boss.x-50, boss.y+50, '#e74c3c');
+                        showBanter("I've been factored out!", 3, 'boss');
+                        difficultyLevel += 0.2;
+                        waveDisplay.innerText = `Stage ${difficultyLevel.toFixed(1)}`;
+                    } else {
+                        showBanter("Ouch! My coefficients!", 2, 'boss');
+                        boss.attackTimer = 2; // Boss recoils, delays next attack
+                    }
+                } else {
+                    // Upgrade player
+                    score += 2;
+                    player.weaponLevel = Math.min(3, player.weaponLevel + 1);
+                    updateWeaponDisplay();
+                    player.health = Math.min(100, player.health + 20); // Small heal
+                }
+            } else {
+                playSound('wrong');
+                showBanter("Doh! Bad math!", 2, 'player');
+                player.hit(25);
+                if (boss && boss.active) boss.attackTimer = 2; // Try again soon
+            }
+            
+            checkBossSpawn();
+            updateScoreDisplay();
+        }
+
+        function checkBossSpawn() {
+            if (score >= 10 && bossIndex === 0) { spawnBoss(1, 'terms'); bossIndex++; }
+            if (score >= 25 && bossIndex === 1) { spawnBoss(2, 'substitution'); bossIndex++; }
+            if (score >= 45 && bossIndex === 2) { spawnBoss(3, 'equations'); bossIndex++; }
+        }
+
+        function spawnBoss(type, topic) {
+            boss = new Boss(type, topic);
+            enemies = []; // Clear for dramatic entry
+            showBanter("Uh oh, big trouble!", 3, 'player');
+        }
+
+        function updateWeaponDisplay() {
+            const w = ['Single Shot', 'Double Shot', 'Spread Shot'];
+            weaponDisplay.innerText = `Weapon: ${w[player.weaponLevel-1]}`;
+        }
+        function updateScoreDisplay() {
+            scoreDisplay.innerText = `Score: ${score}`;
+        }
+
+        let bgScroll = 0;
+        function drawScenery(ctx) {
+            bgScroll += 100 * (1/60); // Assuming 60fps for background drift
+            if (bgScroll > 800) bgScroll = 0;
+
+            // Distant Mountains (Parallax)
+            ctx.fillStyle = '#c5b89a';
+            ctx.beginPath();
+            for(let i=0; i<5; i++) {
+                let x = i * 300 - (bgScroll * 0.2);
+                let y = height - 150 + Math.sin(gameTime * 2 + i) * 20; // Bouncing mountains!
+                ctx.moveTo(x, height);
+                ctx.lineTo(x + 150, y);
+                ctx.lineTo(x + 300, height);
+            }
+            ctx.fill();
+
+            // Foreground Trees
+            ctx.strokeStyle = '#222';
+            ctx.lineWidth = 3;
+            ctx.fillStyle = '#5c6b54';
+            for(let i=0; i<8; i++) {
+                let x = (i * 150 - bgScroll) % (width + 200);
+                if (x < -100) x += width + 200;
+                
+                let y = height - 50;
+                let bounce = Math.abs(Math.sin(gameTime * 10 + i) * 15); // Tapping trees
+                
+                // Trunk
+                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 40 - bounce); ctx.stroke();
+                // Leaves (Triangles)
+                ctx.beginPath(); ctx.moveTo(x, y - 100 - bounce); ctx.lineTo(x - 30, y - 30 - bounce); ctx.lineTo(x + 30, y - 30 - bounce); ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(x, y - 130 - bounce); ctx.lineTo(x - 25, y - 60 - bounce); ctx.lineTo(x + 25, y - 60 - bounce); ctx.closePath(); ctx.fill(); ctx.stroke();
+            }
+        }
+
+        function drawBanter(ctx) {
+            if (banterTimer <= 0 || !banterText) return;
+            ctx.save();
+            ctx.font = 'bold 20px "Patrick Hand", cursive';
+            
+            let bx, by;
+            if (banterSpeaker === 'player') {
+                bx = player.x + 40; by = player.y - 40;
+            } else if (boss && boss.active) {
+                bx = boss.x - 60; by = boss.y - 80;
+            } else {
+                ctx.restore(); return;
+            }
+
+            ctx.translate(bx, by);
+            // Bob text
+            ctx.translate(0, Math.sin(gameTime*10)*5);
+
+            const metrics = ctx.measureText(banterText);
+            const p = 10;
+            ctx.fillStyle = '#fff';
+            ctx.strokeStyle = '#222';
+            ctx.lineWidth = 3;
+            
+            // Speech Bubble
+            ctx.beginPath();
+            ctx.roundRect(-p, -20-p, metrics.width + p*2, 20 + p*2, 10);
+            ctx.fill(); ctx.stroke();
+            // Tail
+            ctx.beginPath();
+            if (banterSpeaker === 'player') {
+                ctx.moveTo(-p+5, -p); ctx.lineTo(-20, 10); ctx.lineTo(10, -p);
+            } else {
+                ctx.moveTo(metrics.width+p-5, -p); ctx.lineTo(metrics.width+20, 10); ctx.lineTo(metrics.width-10, -p);
+            }
+            ctx.fill(); ctx.stroke();
+
+            ctx.fillStyle = '#222';
+            ctx.fillText(banterText, 0, 0);
+            ctx.restore();
+        }
+
+        function checkCollisions() {
+            // Bullets
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                let b = bullets[i];
+                let hit = false;
+
+                // vs Normal Enemies & Blimps
+                for (let j = enemies.length - 1; j >= 0; j--) {
+                    let e = enemies[j];
+                    if (Math.hypot(b.x - e.x, b.y - e.y) < e.radius + b.radius) {
+                        hit = true; e.hp--;
+                        createExplosion(b.x, b.y, '#ccc');
+                        if (e.hp <= 0) {
+                            e.active = false;
+                            score++;
+                            updateScoreDisplay();
+                            createExplosion(e.x, e.y, '#e74c3c');
+                            if (e instanceof MathBlimp) {
+                                pickups.push(new Pickup(e.x, e.y));
+                            }
+                        }
+                        break;
+                    }
+                }
+
+                // vs Math Clouds (Focus Mode)
+                if (!hit && gameState === 'MATH_MODE') {
+                    for (let c of mathClouds) {
+                        if (Math.hypot(b.x - c.x, b.y - c.y) < c.radius + b.radius) {
+                            hit = true;
+                            if (c.text === currentProblem.answer) {
+                                resolveMathMode(true);
+                            } else {
+                                resolveMathMode(false);
+                            }
+                            break;
+                        }
+                    }
+                }
+
+                if (hit) b.active = false;
+            }
+
+            // Player vs Enemies
+            if (gameState === 'FLYING') {
+                for (let e of enemies) {
+                    if (Math.hypot(player.x - e.x, player.y - e.y) < e.radius + player.width/2 - 10) {
+                        player.hit(20); e.active = false;
+                        createExplosion(e.x, e.y, '#e74c3c');
+                    }
+                }
+            }
+
+            // Player vs Pickups
+            for (let p of pickups) {
+                if (Math.hypot(player.x - p.x, player.y - p.y) < p.radius + player.width/2) {
+                    p.active = false;
+                    triggerMathMode();
+                }
+            }
+
+            // Player vs Boss
+            if (boss && boss.active && gameState === 'FLYING') {
+                if (Math.hypot(player.x - boss.x, player.y - boss.y) < boss.radius + player.width/2) {
+                    player.hit(20);
+                }
+            }
+        }
+
+        function gameLoop(timestamp) {
+            if (gameState === 'MENU' || gameState === 'END') return;
+            
+            let dt = (timestamp - lastTime) / 1000;
+            if (dt > 0.1) dt = 0.1; 
+            lastTime = timestamp;
+            gameTime += dt;
+            if (banterTimer > 0) banterTimer -= dt;
+
+            ctx.clearRect(0, 0, width, height);
+            drawScenery(ctx);
+
+            if (gameState === 'MATH_MODE') {
+                mathTimer -= dt;
+                timerFill.style.transform = `scaleX(${mathTimer / MATH_TIME_MAX})`;
+                if (mathTimer <= 0) resolveMathMode(false); // Time out = fail!
+            } else if (gameState === 'FLYING') {
+                // Spawning
+                spawnTimer -= dt;
+                if (spawnTimer <= 0 && (!boss || !boss.active)) {
+                    // Spawn logic
+                    if (Math.random() < 0.15) {
+                        enemies.push(new MathBlimp());
+                        spawnTimer = 4 / difficultyLevel; // Pause spawns a bit
+                    } else {
+                        enemies.push(new NormalEnemy(Math.random() > 0.5 ? 'bird' : 'anvil'));
+                        spawnTimer = (1 + Math.random()) / difficultyLevel;
+                    }
+                }
+            }
+
+            // Updates & Drawing
+            player.update(dt);
+            if (boss && boss.active) boss.update(dt);
+            
+            bullets.forEach(b => b.update(dt));
+            enemies.forEach(e => e.update(dt));
+            mathClouds.forEach(c => c.update(dt));
+            pickups.forEach(p => p.update(dt));
+            particles.forEach(p => p.update(dt));
+
+            // Clean inactive
+            bullets = bullets.filter(b => b.active);
+            enemies = enemies.filter(e => e.active);
+            pickups = pickups.filter(p => p.active);
+            particles = particles.filter(p => p.life > 0);
+
+            checkCollisions();
+
+            // Draw Order
+            pickups.forEach(p => p.draw(ctx));
+            if (boss && boss.active) boss.draw(ctx);
+            enemies.forEach(e => e.draw(ctx));
+            mathClouds.forEach(c => c.draw(ctx));
+            player.draw(ctx);
+            bullets.forEach(b => b.draw(ctx));
+            particles.forEach(p => p.draw(ctx));
+            drawBanter(ctx);
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function resizeCanvas() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            
+            // Re-fetch mobileControls to ensure it isn't lost during rapid reloads
+            const controls = document.getElementById('mobile-controls');
+            if (controls) {
+                if (window.innerWidth < 768) controls.classList.remove('hidden');
+                else controls.classList.add('hidden');
+            }
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function startGame() {
+            initAudio();
+            gameState = 'FLYING';
+            score = 0; bossIndex = 0; difficultyLevel = 1; gameTime = 0;
+            player = new Player();
+            boss = null;
+            bullets = []; enemies = []; mathClouds = []; particles = []; pickups = [];
+            banterText = "";
+
+            menuOverlay.classList.add('hidden');
+            endOverlay.classList.add('hidden');
+            hud.classList.remove('hidden');
+            canvas.classList.remove('math-mode-active');
+            
+            updateScoreDisplay();
+            updateWeaponDisplay();
+            waveDisplay.innerText = "Stage 1";
+            healthFill.style.width = '100%';
+
+            showBanter("Chocks away!", 3, 'player');
+
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function gameOver() {
+            gameState = 'END';
+            hud.classList.add('hidden');
+            mathUI.classList.add('hidden');
+            endOverlay.classList.remove('hidden');
+            document.getElementById('end-score').innerText = `Final Score: ${score}`;
+        }
+
+        function showMenu() {
+            endOverlay.classList.add('hidden');
+            menuOverlay.classList.remove('hidden');
+        }
+
+        const bindTouch = (id, actionKey, val) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('touchstart', (e) => { e.preventDefault(); actionKey(val); });
+            el.addEventListener('touchend', (e) => { e.preventDefault(); actionKey(0); });
+        };
+        
+        bindTouch('btn-up', (v) => touchInput.y = -v, 1);
+        bindTouch('btn-down', (v) => touchInput.y = v, 1);
+        bindTouch('btn-left', (v) => touchInput.x = -v, 1);
+        bindTouch('btn-right', (v) => touchInput.x = v, 1);
+        
+        const shootBtn = document.getElementById('btn-shoot');
+        if(shootBtn) {
+            shootBtn.addEventListener('touchstart', (e) => { e.preventDefault(); touchInput.shooting = true; });
+            shootBtn.addEventListener('touchend', (e) => { e.preventDefault(); touchInput.shooting = false; });
+        }
+    </script>
+</body>
+</html>
